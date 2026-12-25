@@ -967,19 +967,22 @@
     }
 
     /* ---------- lọc ---------- */
-    // Cách so chữ (phân biệt hoa thường / đúng cụm / regex) là lựa chọn được nhớ, không bị "Xóa bộ lọc" xóa (3.0.1).
+    // Cách so chữ (phân biệt hoa thường / đúng cụm / regex) được nhớ khi mở lại (3.0.1). "Xóa bộ lọc" tắt hết và nhớ là tắt;
+    // mở nhãn từ màn Nhãn giữ nguyên cách so chữ.
     const matchOf = q => ({ caseSensitive: !!q.caseSensitive, phrase: !!q.phrase && !q.regex, regex: !!q.regex });
     function freshQuery(extra) { return Object.assign(SDT.defaultQuery(), matchOf(S.q), extra || {}); }
     function clearFilters() {
-      S.q = freshQuery({ text: S.q.text });
+      S.q = Object.assign(SDT.defaultQuery(), { text: S.q.text });
       S.notice = '';
       renderAll(false);
+      scheduleSave();
     }
     function clearAllFilters() {
-      S.q = freshQuery();
+      S.q = SDT.defaultQuery();
       $('search').value = '';
       S.notice = '';
       renderAll(false);
+      scheduleSave();
     }
     function seg(name, options, value, test) {
       return h('div', { class: 'seg', role: 'radiogroup' }, options.map(([v, label]) => h('label', { class: 'seg-o' },
