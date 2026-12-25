@@ -5,6 +5,7 @@
      openUrl?(url)        // mở dấu trang (bản Soul: GM_openInTab); không có thì dùng liên kết thường
      onClose?()           // có thì hiện nút Đóng (bản Soul)
      pasteBackup?: bool   // thêm Chép / Dán dữ liệu ở màn Sao lưu
+     altDownload?: bool   // thêm "Xuất JSON cách khác" (đường dẫn data:, cho trình tải ngoài của Android) (3.0.1)
      keyTarget?           // nơi nghe phím tắt
      scroller?()          // phần tử cuộn danh sách (mặc định là trang)
      state?: { load(), save(obj) }   // nhớ cách sắp xếp, chỗ đang xem, vị trí cuộn (2.6.0)
@@ -183,7 +184,7 @@
       const q = S.q;
       const chips = [];
       const chip = (key, label, onX, cls) => h('span', { class: 'cchip' + (cls ? ' tag ' + cls : ''), 'data-test': 'cond-chip', 'data-key': key },
-        h('span', {}, label), h('button', { type: 'button', class: 'cchip-x', 'data-test': 'cond-x', 'aria-label': 'Bỏ điều kiện ' + label, onclick: () => { onX(); S.notice = ''; renderAll(false); } }, icon('close')));
+        h('span', {}, label), h('button', { type: 'button', class: 'cchip-x', 'data-test': 'cond-x', 'aria-label': 'Bỏ điều kiện ' + label, onclick: () => { onX(); S.notice = ''; renderAll(false); scheduleSave(); } }, icon('close')));
       const dt = dateChipText();
       if (dt) chips.push(chip('date', dt, () => { q.date = ''; q.month = ''; q.from = ''; q.to = ''; }));
       for (const t of q.tags) chips.push(chip('tag:' + t, 'Nhãn: ' + t, () => { q.tags = q.tags.filter(x => x !== t); }, tagClass(S.data, t)));
@@ -966,13 +967,16 @@
     }
 
     /* ---------- lọc ---------- */
+    // Cách so chữ (phân biệt hoa thường / đúng cụm / regex) là lựa chọn được nhớ, không bị "Xóa bộ lọc" xóa (3.0.1).
+    const matchOf = q => ({ caseSensitive: !!q.caseSensitive, phrase: !!q.phrase && !q.regex, regex: !!q.regex });
+    function freshQuery(extra) { return Object.assign(SDT.defaultQuery(), matchOf(S.q), extra || {}); }
     function clearFilters() {
-      S.q = Object.assign(SDT.defaultQuery(), { text: S.q.text });
+      S.q = freshQuery({ text: S.q.text });
       S.notice = '';
       renderAll(false);
     }
     function clearAllFilters() {
-      S.q = SDT.defaultQuery();
+      S.q = freshQuery();
       $('search').value = '';
       S.notice = '';
       renderAll(false);
@@ -1051,6 +1055,7 @@
             scope: inFolder ? (segValue(body, 'f-scope') || 'folder') : 'folder',
             caseSensitive: oCase.cb.checked, regex: oRegex.cb.checked, phrase: oPhrase.cb.checked && !oRegex.cb.checked,
           });
+          scheduleSave();
           S.notice = (m === 'range' && r.swapped) ? 'Ngày “Từ” sau ngày “Đến” nên đã đổi chỗ hai ngày.' : '';
           renderAll(false);
           if (S.notice) toast(S.notice);
@@ -1076,7 +1081,7 @@
             for (const t of tags.slice(0, 300)) {
               box.append(h('div', { class: 'tagrow', 'data-test': 'tags-row', 'data-tag': t.tag },
                 h('button', { type: 'button', class: 'cdot ' + tagClass(S.data, t.tag), 'data-test': 'tag-color', 'aria-label': 'Đổi màu nhãn ' + t.tag, onclick: async () => { await colorDlg(t.tag); draw(); } }),
-                h('button', { type: 'button', class: 'tagrow-name', 'data-test': 'tag-open', onclick: () => { api.close(null); S.q = Object.assign(SDT.defaultQuery(), { tags: [t.tag] }); S.view = 'all'; $('search').value = ''; renderAll(false); } },
+                h('button', { type: 'button', class: 'tagrow-name', 'data-test': 'tag-open', onclick: () => { api.close(null); S.q = freshQuery({ tags: [t.tag] }); S.view = 'all'; $('search').value = ''; renderAll(false); } },
                   h('span', { class: 'tag ' + tagClass(S.data, t.tag) }, t.tag), h('span', { class: 'tcount', 'data-test': 'tag-count' }, t.count + ' dấu trang')),
                 h('button', { type: 'button', class: 'icon-btn', 'data-test': 'tag-rename', 'aria-label': 'Đổi tên nhãn ' + t.tag, onclick: async () => { await renameTagDlg(t.tag); draw(); } }, icon('edit')),
                 h('button', { type: 'button', class: 'icon-btn', 'data-test': 'tag-delete', 'aria-label': 'Xóa nhãn ' + t.tag, onclick: async () => { await deleteTagDlg(t.tag); draw(); } }, icon('trash'))));
@@ -1122,6 +1127,20 @@
     }
 
     /* ---------- sao lưu ---------- */
+    // Cách khác (bản Soul): đường dẫn data: chứa luôn dữ liệu, để trình tải ngoài (1DM+, ADM…) tải được —
+    // đường dẫn blob: chỉ trang đang mở đọc được nên trình tải ngoài nhận về tệp lỗi.
+    function downloadData(name, text, type) {
+      const blob = new Blob([text], { type: type || 'application/json' });
+      const fr = new FileReader();
+      fr.onload = () => {
+        const a = h('a', { href: String(fr.result), download: name, 'data-test': 'download-link-alt' });
+        container.append(a);
+        a.click();
+        setTimeout(() => a.remove(), 4000);
+      };
+      fr.onerror = () => toast('Không tạo được tệp. Hãy dùng “Chép dữ liệu”.', { error: true });
+      fr.readAsDataURL(blob);
+    }
     function download(name, text, type) {
       const blob = new Blob([text], { type: type || 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1130,9 +1149,9 @@
       a.click();
       setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
     }
-    function exportData() {
+    function exportData(alt) {
       const now = Date.now();
-      download(SDT.exportFileName(now), JSON.stringify(SDT.exportPayload(S.data, now)));
+      (alt === true ? downloadData : download)(SDT.exportFileName(now), JSON.stringify(SDT.exportPayload(S.data, now)));
       toast('Đã xuất ' + S.data.bookmarks.length + ' dấu trang.');
     }
     function exportHtmlData() {
@@ -1167,7 +1186,10 @@
           h('p', { class: 'muted' }, 'Tệp JSON giữ đủ thư mục, dấu trang, nhãn và màu nhãn, dùng để sao lưu. Tệp HTML là dạng dấu trang chung của trình duyệt, dùng để chuyển sang Chrome, Edge, Soul… Nên sao lưu thường xuyên vì gỡ app hoặc xóa dữ liệu trình duyệt sẽ mất dấu trang.'),
           h('div', { class: 'btnrow' },
             h('button', { type: 'button', class: 'btn primary', 'data-test': 'backup-export', disabled: S.readOnly, onclick: exportData }, 'Xuất tệp JSON'),
-            h('button', { type: 'button', class: 'btn quiet', 'data-test': 'backup-export-html', disabled: S.readOnly, onclick: exportHtmlData }, 'Xuất tệp HTML'))),
+            h('button', { type: 'button', class: 'btn quiet', 'data-test': 'backup-export-html', disabled: S.readOnly, onclick: exportHtmlData }, 'Xuất tệp HTML')),
+          env.altDownload ? h('div', { class: 'alt-dl' },
+            h('p', { class: 'muted' }, 'Dùng trình tải ngoài (1DM+, ADM…) mà tệp không tải về hoặc tệp lỗi? Thử nút dưới; vẫn không được thì đổi sang trình tải của Soul, hoặc dùng “Chép dữ liệu”.'),
+            h('button', { type: 'button', class: 'btn quiet', 'data-test': 'backup-export-alt', disabled: S.readOnly, onclick: () => exportData(true) }, 'Xuất JSON cách khác (cho trình tải ngoài)')) : null),
         h('section', {},
           h('h3', {}, 'Nhập'),
           h('p', { class: 'muted' }, 'Tệp JSON đã xuất từ Sổ Dấu Trang (bản 1.x, 2.x), hoặc tệp dấu trang HTML xuất từ trình duyệt (Chrome, Edge, Soul, Firefox…).'),
@@ -1276,7 +1298,7 @@
       if (!ST || !stateReady || container.offsetParent === null && !container.getClientRects().length) return;
       try {
         ST.save({ v: 1, view: S.view, chain: ['all', 'root'].includes(S.view) ? [] : SDT.folderChain(S.data, S.view).map(f => f.id),
-          sortFolder: S.sortFolder, sortFlat: S.sortFlat, dense: S.dense, expanded: [...S.expanded], anchor: snapshotAnchor() });
+          sortFolder: S.sortFolder, sortFlat: S.sortFlat, dense: S.dense, match: matchOf(S.q), expanded: [...S.expanded], anchor: snapshotAnchor() });
       } catch (e) { /* bỏ qua */ }
     }
     function scheduleSave() { if (!ST || !stateReady) return; clearTimeout(stateTimer); stateTimer = setTimeout(saveState, 300); }
@@ -1287,6 +1309,7 @@
       if (SORTS_F.includes(st.sortFolder)) S.sortFolder = st.sortFolder;
       if (SORTS_L.includes(st.sortFlat)) S.sortFlat = st.sortFlat;
       S.dense = st.dense === true;
+      if (st.match && typeof st.match === 'object') Object.assign(S.q, matchOf(st.match));
       if (Array.isArray(st.expanded)) S.expanded = new Set(st.expanded.filter(id => SDT.getFolder(S.data, id)));
       let view = 'root';
       if (st.view === 'all' || st.view === 'root') view = st.view;

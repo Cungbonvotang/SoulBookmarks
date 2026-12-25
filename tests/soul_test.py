@@ -448,6 +448,31 @@ with sync_playwright() as p:
     V.evaluate("() => GM_deleteValue('sdt_ui')")
     V.close()
 
+    # CT-191 Soul (3.0.1): cách so chữ bật ở trang này → mở trình quản lý ở trang khác đã bật sẵn
+    V = newpage(ctx, f'{L}/trang-thu.html'); open_mgr(V)
+    T(V, 'btn-filter').click(); W(V, 300)
+    T(V, 'filter-regex').set_checked(True, force=True); T(V, 'filter-case').set_checked(True, force=True)
+    T(V, 'filter-apply').click(); W(V, 500)
+    V.evaluate("() => window.__SDT_SOUL__.closeManager()"); W(V, 300); V.close()
+    V = newpage(ctx, f'{R}/trang-hai.html'); open_mgr(V)
+    c191 = [e.get_attribute('data-key') for e in T(V, 'cond-chip').all()]
+    T(V, 'search-input').fill('conan|kid'); W(V, 600); n191 = len(ids(V))
+    ok('CT-191 Soul: cách so chữ được nhớ ở trang khác', c191 == ['regex', 'case'] and n191 >= 2, [c191, n191])
+    for k in ('regex', 'case'): V.locator(f'[data-test="cond-chip"][data-key="{k}"] [data-test="cond-x"]').click(); W(V, 300)
+    T(V, 'search-input').fill(''); W(V, 300)
+    # CT-192 Soul (3.0.1): "Xuất JSON cách khác" tải bằng đường dẫn data: (trình tải ngoài như 1DM+ đọc được), nội dung đúng tệp xuất
+    T(V, 'btn-more').click(); T(V, 'menu-backup').click(); W(V)
+    has_alt = T(V, 'backup-export-alt').is_visible()
+    with V.expect_download() as dl: T(V, 'backup-export-alt').click()
+    href = V.evaluate("() => { const a = window.__SDT_SOUL__.shadow.querySelector('[data-test=\"download-link-alt\"]'); return a ? a.getAttribute('href').slice(0, 40) : null; }")
+    jp = os.path.join(OUT, 'soul-xuat-cach-khac.json'); dl.value.save_as(jp)
+    j = json.load(open(jp, encoding='utf-8')); cur = data(V)
+    ok('CT-192 Soul: Xuất JSON cách khác (data:) cho trình tải ngoài', has_alt and dl.value.suggested_filename.endswith('.json') and (href or '').startswith('data:application/json;base64,')
+       and j.get('app') == 'so-dau-trang' and len(j['bookmarks']) == len(cur['bookmarks']) and len(j['folders']) == len(cur['folders']), [has_alt, dl.value.suggested_filename, href, len(j.get('bookmarks', []))])
+    V.keyboard.press('Escape'); W(V, 200)
+    V.evaluate("() => GM_deleteValue('sdt_ui')")
+    V.close()
+
     # CT-C7 dữ liệu hỏng
     snap = dict(GM)
     GM['sdt_b_3'] = json.dumps('không phải danh sách')
