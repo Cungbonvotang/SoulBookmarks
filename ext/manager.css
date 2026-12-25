@@ -151,6 +151,7 @@ a.rtitle:hover { color: var(--accent); }
 .backup section { display: grid; gap: 8px; }
 .backup .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .backup .btnrow .btn { flex: 1 1 140px; }
+.backup .alt-dl { display: grid; gap: 6px; justify-items: start; margin-top: 2px; }
 .optrow { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 8px 4px; border-radius: 12px; cursor: pointer; }
 .optrow input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--accent); }
 .optrow span { display: grid; gap: 2px; min-width: 0; }

@@ -1,5 +1,5 @@
 # Hồ sơ app: Sổ Dấu Trang
-Artifact: không · Kho mã: github.com/Cungbonvotang/SoulBookmarks (nhánh main; so-dau-trang.user.js và so-dau-trang-kho.user.js ở gốc kho; từ 3.0.0 bản Soul chỉ còn một script so-dau-trang.user.js = bộ nạp đông cứng, không có @updateURL; mã app ở so-dau-trang-app.js do bộ nạp tự tải) · ID tiện ích: fnaogpencohieonebopoaemepgjamdod · Phiên bản: 3.0.0 (bộ nạp Soul 3.0.0, đông cứng) · DATA_VERSION: 2 · Cập nhật: 2026-11-22
+Artifact: không · Kho mã: github.com/Cungbonvotang/SoulBookmarks (nhánh main; so-dau-trang.user.js và so-dau-trang-kho.user.js ở gốc kho; từ 3.0.0 bản Soul chỉ còn một script so-dau-trang.user.js = bộ nạp đông cứng, không có @updateURL; mã app ở so-dau-trang-app.js do bộ nạp tự tải) · ID tiện ích: fnaogpencohieonebopoaemepgjamdod · Phiên bản: 3.0.1 (bộ nạp Soul 3.0.0, đông cứng) · DATA_VERSION: 2 · Cập nhật: 2026-12-25
 
 Dạng app: hai bản dùng chung logic và định dạng dữ liệu.
 - Bản tiện ích: tiện ích trình duyệt Manifest V3 cho Chrome/Edge/Cốc Cốc máy tính. Chrome Android không chạy được tiện ích.
@@ -80,6 +80,7 @@ Dữ liệu hai bản tách riêng; chuyển qua lại bằng xuất/nhập JSON
   - Biên: Gộp gặp dấu trang cùng mã → giữ bản có thời gian cập nhật mới hơn.
   - Biên: "Thay thế toàn bộ" → hỏi xác nhận trước.
   - Biên: tệp có DATA_VERSION cũ hơn → tự chuyển đổi; mới hơn bản tiện ích → báo cần cập nhật tiện ích.
+  - Biên (3.0.1, bản Soul): người dùng dùng trình tải ngoài 1DM+ thì không tải được tệp xuất (trình tải của Soul thì được) — vì tệp xuất dùng đường dẫn blob: mà chỉ trang đang mở đọc được. Màn Sao lưu bản Soul thêm nút "Xuất JSON cách khác (cho trình tải ngoài)": tải bằng đường dẫn data: chứa luôn dữ liệu, kèm lời dặn đổi sang trình tải của Soul hoặc dùng "Chép dữ liệu" nếu vẫn không được.
 
 - CN-13 Xem thư mục như trình duyệt. [mới ở 2.0.0]
   - Chấp nhận: xem một thư mục (hoặc gốc "Dấu trang") → danh sách hiện các thư mục con trước (biểu tượng thư mục, tên, số mục bên trong), rồi tới các dấu trang nằm trực tiếp trong thư mục.
@@ -143,6 +144,7 @@ Dữ liệu hai bản tách riêng; chuyển qua lại bằng xuất/nhập JSON
 
 - CN-22 Trình quản lý mở lại ở chỗ thao tác lần cuối. [mới ở 2.6.0]
   - Nhớ: cách sắp xếp (riêng cho xem trong thư mục và cho xem phẳng "Tất cả"/kết quả tìm), chỗ đang xem (Tất cả / Dấu trang / thư mục), mục đang ở đầu màn hình (vị trí cuộn), các thư mục đang mở trong cây. Không nhớ ô tìm và bộ lọc.
+  - (3.0.1, người dùng yêu cầu) Nhớ thêm cách so chữ khi tìm: Phân biệt hoa thường, Đúng cụm, Regex. Bật một lần → mở lại (trang khác, tab khác) đã bật sẵn. Bấm × trên thẻ điều kiện, bỏ chọn trong bảng lọc, hoặc "Xóa bộ lọc" (vẫn tắt hết như CN-06) thì tắt và nhớ là tắt.
   - Nơi lưu: bản tiện ích — localStorage "sdt_mgr" của trang tiện ích; bản Soul — khóa sdt_ui (mục "mgr") trong script Kho (chung mọi trang, còn sau khi cập nhật). Không nằm trong dữ liệu dấu trang, không vào tệp sao lưu.
   - Chấp nhận: vào thư mục, chọn A–Z, cuộn xuống, đóng → mở lại → đúng thư mục, A–Z, cùng mục ở đầu màn hình (lệch ≤ 3px), cây mở như cũ.
   - Biên: thư mục đã nhớ bị xóa → mở thư mục cha gần nhất còn lại, không thì "Dấu trang". Mục đầu màn hình đã xóa/chuyển → vị trí gần nhất trong danh sách. Nhiều tab → tab thao tác sau cùng quyết định. Đang tìm khi đóng → nhớ chỗ trước khi tìm. Ghi sau khi ngừng cuộn 0,3 s và khi đóng trang / đóng lớp phủ.
@@ -467,10 +469,14 @@ Bản 3.0.0 (CN-24 một script, tự cập nhật) — thêm 2026-11-22. Cách 
 - CT-182 (CN-24) Bản 9.9.3 ném lỗi lúc chạy → lần đó chạy bản có sẵn, chỉ một nút ruy băng, ghi hỏng; kiểm tra lại không chạy bản đó nữa.
 - CT-183 (CN-24) Đã cất 9.9.4: trang CSP không 'unsafe-eval' và trang Trusted Types → chạy bản có sẵn (evalBlocked), đủ 17, bảng mở được; trang thường chạy 9.9.4.
 - CT-91 (CN-24, CN-17) 50.000 dấu trang trong Kho → chép được hết (n = 50.001); sau đó kiểm tra trang ≤ 30 ms (3 lần), ruy băng đỏ.
+Bản 3.0.1 — thêm 2026-12-25.
+- CT-190 (CN-22, bản tiện ích) Bật Đúng cụm + Hoa thường → mở lại: thẻ điều kiện "Đúng cụm", "Hoa thường", hai ô đã chọn, ô tìm ghi "Tìm đúng cụm"; bật Regex → mở lại Regex + Hoa thường ("Tìm bằng regex"); × thẻ Regex → mở lại chỉ còn Hoa thường; × tiếp → mở lại không còn thẻ nào; bật Regex rồi "Xóa bộ lọc" → mở lại không còn thẻ nào.
+- CT-191 (CN-22, bản Soul) Bật Regex + Hoa thường trong lớp phủ ở trang này → mở trình quản lý ở trang khác (nguồn khác): đã bật sẵn, tìm "conan|kid" ra kết quả theo regex.
+- CT-192 (CN-10, bản Soul) Màn Sao lưu có nút "Xuất JSON cách khác"; bấm → tải tệp .json qua đường dẫn data:application/json;base64; nội dung đúng tệp xuất (đủ dấu trang, thư mục).
 - CT-160 (CN-11, 2.8.0) Để yên 2 giây → nút mờ (độ đục < 0,5); nhấn giữ → rõ (> 0,9); kéo sang trái quá giữa màn hình rồi thả → nút bám mép trái đúng cao độ mới, không mở bảng, còn rõ ngay sau khi thả rồi mờ lại; tải lại và trang khác → vẫn mép trái, cùng cao độ; chạm → mở bảng, nút rõ suốt lúc bảng mở, đóng bảng → mờ lại; kéo về phải → bám mép phải.
 - CT-C7 (bản Soul) Kho GM chứa dữ liệu hỏng → bảng và lớp phủ báo lỗi, không ghi đè kho.
 ## 5. Kết quả thử gần nhất ← kiem-thu-webapp
-2026-11-22, bản 3.0.0, giờ Asia/Ho_Chi_Minh. Tổng 367/367 qua.
+2026-12-25, bản 3.0.1, giờ Asia/Ho_Chi_Minh. Tổng 370/370 qua (thêm CT-190 bản tiện ích 13/13; CT-191, CT-192 bản Soul 29/29).
 - Hàm thuần: core 52/52, HTML 32/32, cách so chữ 17/17, đổi chữ hàng loạt 17/17, dấu trang trùng 10/10, sửa lỗi 2.6.0 12/12, sửa lỗi 2.6.1 8/8, bản 2.7.0 17/17 (CT-151, CT-152).
 - Bản tiện ích: ui_test 66/66, HTML 21/21, cách so chữ 8/8, đổi chữ hàng loạt 9/9, dấu trang trùng 10/10, bản 2.6.0 12/12, bản 2.6.1 14/14, bản 2.7.0 9/9 (CT-153…CT-158, CT-C8).
 - Bản Soul: 27/27 (thêm CT-160). Một script + bộ nạp (kho_test, viết lại cho CN-24): 14/14. Tốc độ (perf_test): 12/12.
@@ -493,6 +499,7 @@ Bản 3.0.0 (CN-24 một script, tự cập nhật) — thêm 2026-11-22. Cách 
 - 2.8.0 (2026-11-11): nút ruy băng bản Soul (CN-11): mờ khi không chạm, rõ khi chạm / kéo / bảng đang mở; kéo sang mép trái hoặc phải (thả là bám mép gần hơn); nhớ mép (sdt_ui.side) cùng cao độ cho mọi trang. Bản máy tính không đổi. DATA_VERSION giữ 2.
 - 2.8.1 (2026-11-13): sửa lỗi người dùng báo "thỉnh thoảng ruy băng không đỏ dù trang đã lưu, trình quản lý không có dấu trang nào": script chính chỉ tìm script Kho một lần lúc khởi động, Kho chạy trễ là app dùng kho riêng (trống sau mỗi lần cập nhật). Nay chờ Kho tối đa 3 giây, dò tiếp về sau và tự chuyển sang Kho khi thấy (CN-19). Script Kho không đổi (1.0.0). DATA_VERSION giữ 2.
 - 3.0.0 (2026-11-22): bản Soul còn một script (CN-24). so-dau-trang.user.js là bộ nạp đông cứng (soul/loader.js; @version 3.0.0 mãi, không @updateURL): tự tải mã app so-dau-trang-app.js 6 giờ một lần, chạy bản có sẵn khi trang chặn chạy mã hoặc mã mới lỗi; menu "Kiểm tra bản mới". Dấu trang cất ngay trong script; chép một lần từ script Kho cũ (chờ / dò Kho chạy trễ, gộp phần lưu lúc chờ, không lẫn bản cũ 2.x), báo gỡ Kho. Bỏ dòng nhắc cài Kho. build.py dựng so-dau-trang-app.js, soul/dist/so-dau-trang.dev.user.js (bản thử) và chỉ ghi bộ nạp khi chưa có. Bản tiện ích không đổi chức năng. DATA_VERSION giữ 2.
+- 3.0.1 (2026-12-25): nhớ cách so chữ khi tìm (hoa thường / đúng cụm / regex) cùng trạng thái trình quản lý; "Xóa bộ lọc" vẫn tắt hết và nhớ là tắt (CN-22); bản Soul thêm "Xuất JSON cách khác" bằng đường dẫn data: cho trình tải ngoài như 1DM+ (CN-10). Chỉ đổi so-dau-trang-app.js; bộ nạp giữ nguyên 3.0.0. DATA_VERSION giữ 2; trạng thái nhớ thêm trường match.
 ## 7. Vấn đề đã biết ← mọi skill (chỉ thêm, ghi nguồn)
 - [thiet-ke-webapp] Hiểu "Chrome và Soul trên điện thoại" là Chrome trên máy tính + Soul Browser trên Android, vì Chrome Android không cài được tiện ích.
 - [thiet-ke-webapp] Chưa xác minh Soul Browser cài được tiện ích từ tệp (không qua Chrome Web Store); kiểm khi tạo app. Nếu không được, cần phương án khác cho điện thoại.
@@ -525,3 +532,4 @@ Bản 3.0.0 (CN-24 một script, tự cập nhật) — thêm 2026-11-22. Cách 
 - [sua-webapp 3.0.0] Tự cập nhật = chạy mã tải từ kho GitHub Cungbonvotang/SoulBookmarks (nhánh main, qua HTTPS). Ai đẩy được lên nhánh main là đổi được mã chạy trên máy người dùng: giữ quyền ghi kho mã cẩn thận.
 - [sua-webapp 3.0.0] Trên trang chặn chạy mã tải về (YouTube…), app chạy bản có sẵn lúc cài (3.0.0) — tính năng mới hơn không có ở các trang đó; bảng lỗi của trang có một dòng "blocked/Refused to evaluate" do bộ nạp thử chạy mã. Chưa kiểm được trên Soul thật: Soul có cho new Function trong userscript không, fetch tới raw.githubusercontent.com có qua không (có GM_xmlhttpRequest dự phòng).
 - [sua-webapp 3.0.0] Gỡ script "Sổ Dấu Trang" trong Soul (hoặc bấm Cập nhật nếu Soul vẫn hiện nút) là mất dấu trang: nên sao lưu định kỳ.
+- [sua-webapp 3.0.1, 2026-12-25] Chưa thử được "Xuất JSON cách khác" với 1DM+ thật: tùy 1DM+ có nhận đường dẫn data: không. Tệp sao lưu rất lớn (vài chục MB) có thể vượt giới hạn đường dẫn data: của trình duyệt → dùng trình tải của Soul hoặc "Chép dữ liệu".

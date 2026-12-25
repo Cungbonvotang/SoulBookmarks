@@ -50,6 +50,33 @@ with sync_playwright() as p:
     ok('CT-131 nhớ riêng sắp xếp Tất cả / thư mục; ô tìm mở lên trống', a == ('Tất cả dấu trang', 'updated', '') and b == 'az', [a, b])
     M.close()
 
+    # CT-190 (3.0.1) cách so chữ (hoa thường, đúng cụm, regex) được nhớ khi mở lại; bỏ thẻ / "Xóa bộ lọc" thì nhớ là tắt
+    def chips(M): return [e.get_attribute('data-key') for e in T(M, 'cond-chip').all()]
+    def checks(M):
+        T(M, 'btn-filter').click(); W(M, 300)
+        r = [T(M, t).is_checked() for t in ('filter-case', 'filter-phrase', 'filter-regex')]
+        M.keyboard.press('Escape'); W(M, 250); return r
+    M = open_manager(ctx, eid); W(M, 300)
+    T(M, 'btn-filter').click(); W(M, 300)
+    T(M, 'filter-phrase').set_checked(True, force=True); T(M, 'filter-case').set_checked(True, force=True)
+    T(M, 'filter-apply').click(); W(M, 700); M.close()
+    M = open_manager(ctx, eid); W(M, 400)
+    c1, k1, ph1 = chips(M), checks(M), T(M, 'search-input').get_attribute('placeholder')
+    T(M, 'btn-filter').click(); W(M, 300); T(M, 'filter-regex').set_checked(True, force=True); T(M, 'filter-apply').click(); W(M, 700); M.close()
+    M = open_manager(ctx, eid); W(M, 400)
+    c2, ph2 = chips(M), T(M, 'search-input').get_attribute('placeholder')
+    M.locator('[data-test="cond-chip"][data-key="regex"] [data-test="cond-x"]').click(); W(M, 700); M.close()
+    M = open_manager(ctx, eid); W(M, 400)
+    c3 = chips(M)
+    M.locator('[data-test="cond-chip"][data-key="case"] [data-test="cond-x"]').click(); W(M, 700); M.close()
+    M = open_manager(ctx, eid); W(M, 400); c4 = chips(M)
+    T(M, 'btn-filter').click(); W(M, 300); T(M, 'filter-regex').set_checked(True, force=True); T(M, 'filter-apply').click(); W(M, 400)
+    T(M, 'btn-filter').click(); W(M, 300); T(M, 'filter-reset').click(); W(M, 700); M.close()
+    M = open_manager(ctx, eid); W(M, 400); c5 = chips(M); M.close()
+    ok('CT-190 cách so chữ được nhớ khi mở lại; bỏ thẻ / Xóa bộ lọc thì nhớ là tắt',
+       c1 == ['phrase', 'case'] and k1 == [True, True, False] and ph1 == 'Tìm đúng cụm' and c2 == ['regex', 'case'] and ph2 == 'Tìm bằng regex' and c3 == ['case'] and c4 == [] and c5 == [],
+       [c1, k1, ph1, c2, ph2, c3, c4, c5])
+
     # mục đầu màn hình đã bị xóa → vị trí gần nhất
     M = open_manager(ctx, eid); W(M, 300)
     for _ in range(3): M.mouse.wheel(0, 1200); W(M, 250)

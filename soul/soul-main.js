@@ -388,7 +388,7 @@
     if (sheet.open) sheet.close();
     if (!overlay.hidden) return;
     overlay.hidden = false;
-    if (!manager) manager = SDTNS.SDTManager.mount(overlay, { store, openUrl, notice, storageInfo, state: mgrState, onClose: () => closeManager(), pasteBackup: true, scroller: () => overlay, keyTarget: overlay });
+    if (!manager) manager = SDTNS.SDTManager.mount(overlay, { store, openUrl, notice, storageInfo, state: mgrState, onClose: () => closeManager(), pasteBackup: true, altDownload: true, scroller: () => overlay, keyTarget: overlay });
     else manager.reopen();
     lockScroll();
     try { history.pushState(Object.assign({}, history.state, { sdtOverlay: true }), ''); pushed = true; } catch (e) { pushed = false; }
