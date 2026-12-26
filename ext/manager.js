@@ -9,13 +9,15 @@
      keyTarget?           // nơi nghe phím tắt
      scroller?()          // phần tử cuộn danh sách (mặc định là trang)
      state?: { load(), save(obj) }   // nhớ cách sắp xếp, chỗ đang xem, vị trí cuộn (2.6.0)
+     zoom?(): số          // giao diện đang được phóng bao nhiêu lần bằng CSS zoom (bản Soul, trang kiểu cũ) (3.0.2)
    } */
 (function (root) {
   'use strict';
   const UI = root.SDTUI;
   const { h, icon, BookmarkForm, openDialog, confirmDialog, promptDialog, contextMenu, pickFolder, toast, copyText, faviconUrl, tagClass } = UI;
   const ORIGIN = 'manager';
-  const PAGE = 60;
+  const PAGE = 60;              // số dòng vẽ lần đầu
+  const MORE = 30;              // số dòng nạp thêm mỗi lần khi cuộn (ít để không khựng)
   const BULK_CONFIRM = 10;      // xóa từ chừng này dấu trang trở lên thì hỏi lại
 
   function buildLayout(withClose) {
@@ -50,6 +52,7 @@
     container.append(buildLayout(!!env.onClose));
     const $ = id => container.querySelector('#' + id);
     const rootNode = container.getRootNode();
+    const zoom = () => (env.zoom ? env.zoom() : 1);      // tọa độ màn hình / zoom = px trong giao diện
     const scroller = () => (env.scroller ? env.scroller() : (document.scrollingElement || document.documentElement));
 
     const S = {
@@ -217,7 +220,7 @@
       const countText = searching() ? counts.b + ' kết quả' : folderView() ? (counts.f ? counts.f + ' thư mục · ' : '') + counts.b + ' dấu trang' : counts.b + ' dấu trang';
       head.append(h('div', { class: 'lh-row' }, h('h1', { class: 'lh-title', 'data-test': 'view-title' }, title), h('span', { class: 'lh-count', 'data-test': 'list-count' }, countText),
         h('button', { type: 'button', class: 'pill dense-pill' + (S.dense ? ' on' : ''), 'data-test': 'btn-dense', 'aria-pressed': String(S.dense), 'aria-label': 'Xem gọn', title: S.dense ? 'Đang xem gọn. Bấm để xem thoáng.' : 'Xem gọn',
-          onclick: () => { S.dense = !S.dense; renderList(true); } }, icon('rows'))));
+          onclick: toggleDense }, icon('rows'))));
       const sort = h('select', { 'data-test': 'sort-select', 'aria-label': 'Sắp xếp', class: 'sort' },
         folderView() ? h('option', { value: 'manual' }, 'Tự xếp') : null,
         h('option', { value: 'created' }, 'Mới lưu trước'), h('option', { value: 'updated' }, 'Mới cập nhật trước'),
@@ -250,6 +253,16 @@
       if (S.notice) head.append(h('p', { class: 'lh-notice', 'data-test': 'notice' }, S.notice));
       const se = $('search');
       if (se) se.placeholder = S.q.regex ? 'Tìm bằng regex' : S.q.phrase ? 'Tìm đúng cụm' : 'Tìm dấu trang';
+    }
+
+    // Chỉ đổi kiểu hiển thị (CSS), không dựng lại các dòng; giữ nguyên dòng đang ở đầu màn hình.
+    function toggleDense() {
+      const row = topRow();
+      const y = row ? row.getBoundingClientRect().top : 0;
+      S.dense = !S.dense;
+      renderHead(S.counts);
+      if (row) holdRow(row, y);
+      scheduleSave();
     }
 
     /* ---------- dòng trong danh sách ---------- */
@@ -294,7 +307,7 @@
           h('div', { class: 'rmeta' },
             h('span', { class: 'dom', 'data-test': 'item-domain' }, hl(SDT.domainOf(b.url), 'u')),
             h('span', { class: 'date', 'data-test': 'item-date' }, dateText)),
-          showPath ? h('button', { type: 'button', class: 'rpath', 'data-test': 'item-path', onclick: () => { clearAllFilters(); goView(b.folderId || 'root'); revealItem(it); } },
+          showPath ? h('button', { type: 'button', class: 'rpath', 'data-test': 'item-path', onclick: () => { S.q = freshQuery(); $('search').value = ''; S.notice = ''; goView(b.folderId || 'root'); revealItem(it); } },
             icon('folder'), SDT.folderLabel(S.data, b.folderId)) : null,
           b.tags.length ? h('div', { class: 'rtags' }, b.tags.map(t => h('button', {
             type: 'button', class: 'tag ' + tagClass(S.data, t), 'data-test': 'item-tag', 'data-tag': t, title: 'Lọc theo nhãn ' + t,
@@ -328,6 +341,7 @@
       const row = $('list').querySelector('[data-row="' + it.kind + '"][data-id="' + CSS.escape(it.id) + '"]');
       if (!row) return;
       row.scrollIntoView({ block: 'center' });
+      holdRow(row, row.getBoundingClientRect().top);
       row.classList.add('flash');
       setTimeout(() => row.classList.remove('flash'), 2400);
     }
@@ -360,9 +374,11 @@
     function renderList(keepScroll) {
       const sc = scroller();
       const top = keepScroll ? sc.scrollTop : 0;
+      const marks = keepScroll && top > 0 ? visibleRows() : [];
       const keepShown = keepScroll ? S.shown : 0;
       const c = computeEntries();
       S.entries = c.entries;
+      S.counts = c;
       renderHead(c);
       const list = $('list');
       list.textContent = '';
@@ -398,7 +414,11 @@
       }
       renderBulk();
       updateFilterBadge();
-      if (keepScroll) sc.scrollTop = top; else if (sc.scrollTop > 0 && !keepScroll) sc.scrollTop = 0;
+      if (keepScroll) {
+        sc.scrollTop = top;
+        // Bám theo dòng đang xem (dòng đầu tiên còn lại), vì chiều cao các dòng ngoài màn hình chỉ là ước lượng.
+        for (const m of marks) { const row = rowOf(m.kind, m.id); if (row) { holdRow(row, m.y); break; } }
+      } else if (sc.scrollTop > 0 && !keepScroll) sc.scrollTop = 0;
       scheduleSave();
     }
     function appendMore(n) {
@@ -423,7 +443,7 @@
         const sen = h('div', { class: 'sentinel', 'data-test': 'list-more' }, 'Đang hiện ' + S.shown + ' / ' + S.entries.length);
         list.append(sen);
         if (typeof IntersectionObserver !== 'undefined') {
-          S.observer = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { S.observer.disconnect(); S.observer = null; appendMore(PAGE); } }, { rootMargin: '600px' });
+          S.observer = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { S.observer.disconnect(); S.observer = null; appendMore(MORE); } }, { rootMargin: '900px' });
           S.observer.observe(sen);
         }
       }
@@ -856,8 +876,9 @@
         const sc = scroller();
         const vh = window.innerHeight;
         let dy = 0;
-        if (S.drag.y < 110) dy = -Math.ceil((110 - S.drag.y) / 6);
-        else if (S.drag.y > vh - 70) dy = Math.ceil((S.drag.y - (vh - 70)) / 6);
+        const z = zoom(), up = 110 * z, dn = vh - 70 * z;
+        if (S.drag.y < up) dy = -Math.ceil((up - S.drag.y) / z / 6);
+        else if (S.drag.y > dn) dy = Math.ceil((S.drag.y - dn) / z / 6);
         if (dy) { sc.scrollTop += dy; dragUpdate(); }
         S.drag.raf = requestAnimationFrame(tick);
       };
@@ -868,7 +889,7 @@
       const d = S.drag;
       if (!d) return;
       const r0 = d.row.getBoundingClientRect();
-      d.row.style.transform = 'translateY(' + (d.y - d.offset - r0.top + (parseFloat((d.row.style.transform.match(/-?[\d.]+/) || [0])[0]) || 0)) + 'px)';
+      d.row.style.transform = 'translateY(' + ((d.y - d.offset - r0.top) / zoom() + (parseFloat((d.row.style.transform.match(/-?[\d.]+/) || [0])[0]) || 0)) + 'px)';
       container.querySelectorAll('.drop-into').forEach(x => x.classList.remove('drop-into'));
       d.line.style.display = 'none';
       d.target = null;
@@ -899,7 +920,7 @@
       const before = rel < 0.5;
       const lr = $('list').getBoundingClientRect();
       d.line.style.display = 'block';
-      d.line.style.top = ((before ? rr.top : rr.bottom) - lr.top - 1) + 'px';
+      d.line.style.top = (((before ? rr.top : rr.bottom) - lr.top) / zoom() - 1) + 'px';
       d.target = before ? { before: id } : { after: id };
     }
     async function applyDrop(it, t) {
@@ -929,7 +950,9 @@
       form.fields.url.addEventListener('input', () => { force = false; dup.hidden = true; });
       const meta = old ? h('p', { class: 'meta', 'data-test': 'bm-meta' }, 'Tạo ', h('span', { 'data-test': 'bm-created' }, SDT.formatDateTime(old.createdAt)), ' · Cập nhật ', h('span', { 'data-test': 'bm-updated' }, SDT.formatDateTime(old.updatedAt))) : null;
       let saved = null;
+      const base = JSON.stringify(form.get());
       const v = await openDialog({
+        isDirty: () => JSON.stringify(form.get()) !== base,
         title: old ? 'Sửa dấu trang' : 'Thêm dấu trang', test: 'dlg-editor', wide: true, sheet: true, enterValue: 'save',
         body: h('div', {}, form.el, dup, meta),
         actions: [{ label: 'Hủy', value: null, test: 'bm-cancel' }, { label: 'Lưu', value: 'save', kind: 'primary', test: 'bm-save' }],
@@ -968,7 +991,7 @@
 
     /* ---------- lọc ---------- */
     // Cách so chữ (phân biệt hoa thường / đúng cụm / regex) được nhớ khi mở lại (3.0.1). "Xóa bộ lọc" tắt hết và nhớ là tắt;
-    // mở nhãn từ màn Nhãn giữ nguyên cách so chữ.
+    // mở nhãn từ màn Nhãn hoặc chạm đường dẫn thư mục ở một kết quả thì giữ nguyên cách so chữ.
     const matchOf = q => ({ caseSensitive: !!q.caseSensitive, phrase: !!q.phrase && !q.regex, regex: !!q.regex });
     function freshQuery(extra) { return Object.assign(SDT.defaultQuery(), matchOf(S.q), extra || {}); }
     function clearFilters() {
@@ -1282,17 +1305,44 @@
       const bar = container.querySelector('.topbar');
       return { sc, top, edge: Math.max(top, bar ? bar.getBoundingClientRect().bottom : top) };
     }
+    // Dòng đang ở đầu phần nhìn thấy (ngay dưới thanh tìm).
+    function topRow() {
+      const { edge } = scTopY();
+      for (const row of $('list').querySelectorAll('[data-row]')) { const r = row.getBoundingClientRect(); if (r.height && r.bottom > edge + 1) return row; }
+      return null;
+    }
+    function rowOf(kind, id) { return $('list').querySelector('[data-row="' + kind + '"][data-id="' + CSS.escape(id) + '"]'); }
+    // Các dòng đang thấy trên màn hình, kèm tọa độ.
+    function visibleRows() {
+      const out = [];
+      for (let row = topRow(); row; row = row.nextElementSibling) {
+        const y = row.getBoundingClientRect().top;
+        if (y > window.innerHeight) break;
+        if (row.hasAttribute('data-row')) out.push({ kind: row.getAttribute('data-row'), id: row.getAttribute('data-id'), y });
+      }
+      return out;
+    }
+    // Giữ một dòng ở đúng tọa độ y trong vài khung hình đầu, khi các dòng quanh nó được dựng và đổi chiều cao. Người dùng chạm vào thì thôi.
+    let hold = 0;
+    function holdRow(row, y) {
+      const me = ++hold, sc = scroller();
+      let n = 0;
+      const step = () => {
+        if (me !== hold || !row.isConnected) return;
+        const d = (row.getBoundingClientRect().top - y) / zoom();
+        if (Math.abs(d) >= 1) sc.scrollTop += d;
+        if (++n < 6) requestAnimationFrame(step);
+      };
+      step();
+    }
     function snapshotAnchor() {
       if (searching()) return S.lastAnchor || null;            // đang tìm: giữ chỗ cũ của thư mục
-      const { top, edge } = scTopY();
-      const rows = $('list').querySelectorAll('[data-row]');
-      for (let i = 0; i < rows.length; i++) {
-        const r = rows[i].getBoundingClientRect();
-        if (r.height && r.bottom > edge + 1) {
-          const a = { view: S.view, kind: rows[i].getAttribute('data-row'), id: rows[i].getAttribute('data-id'), idx: i, dy: Math.round(r.top - top) };
-          S.lastAnchor = a;
-          return a;
-        }
+      const row = topRow();
+      if (row) {
+        const a = { view: S.view, kind: row.getAttribute('data-row'), id: row.getAttribute('data-id'), idx: [...$('list').querySelectorAll('[data-row]')].indexOf(row),
+          dy: Math.round((row.getBoundingClientRect().top - scTopY().top) / zoom()) };
+        S.lastAnchor = a;
+        return a;
       }
       return S.lastAnchor && S.lastAnchor.view === S.view ? S.lastAnchor : null;
     }
@@ -1329,13 +1379,12 @@
       const e = S.entries[idx];
       const row = $('list').querySelector('[data-row="' + e.kind + '"][data-id="' + CSS.escape(e.item.id) + '"]');
       if (!row) return;
-      const { sc, top } = scTopY();
-      sc.scrollTop += row.getBoundingClientRect().top - top - (Number(a.dy) || 0);
+      holdRow(row, scTopY().top + (Number(a.dy) || 0) * zoom());
       S.lastAnchor = { view: S.view, kind: e.kind, id: e.item.id, idx, dy: Number(a.dy) || 0 };
     }
     async function reopen() {
       const st = readState();
-      await reload();
+      await reload({ quiet: !!st });            // có trạng thái đã nhớ: vẽ một lần sau khi áp trạng thái
       const a = applyState(st);
       if (st) { renderAll(false); restoreAnchor(a); }
     }
@@ -1376,6 +1425,7 @@
       $('btn-filter').addEventListener('click', openFilter);
       $('btn-more').addEventListener('click', openMore);
       $('fab').addEventListener('click', () => openEditor(null));
+      for (const t of ['pointerdown', 'wheel', 'touchmove', 'keydown']) container.addEventListener(t, () => { hold++; }, { passive: true, capture: true });
       let t = null;
       $('search').addEventListener('input', () => {
         clearTimeout(t);
@@ -1417,10 +1467,10 @@
         } catch (e) { /* rơi xuống đọc lại toàn bộ */ }
       }
       const fresh = await store.loadAll();
-      if (!fresh.ok) { S.readOnly = true; S.loadError = fresh.error; S.rawBad = fresh.raw; renderAll(true); return; }
+      if (!fresh.ok) { S.readOnly = true; S.loadError = fresh.error; S.rawBad = fresh.raw; if (!(info && info.quiet)) renderAll(true); return; }
       S.data = fresh.data; S.readOnly = false; S.loadError = ''; S.rawBad = undefined;
       if (!['all', 'root'].includes(S.view) && !SDT.getFolder(S.data, S.view)) S.view = 'root';
-      renderAll(true);
+      if (!(info && info.quiet)) renderAll(true);
       warmSearch();
     }
     async function start() {

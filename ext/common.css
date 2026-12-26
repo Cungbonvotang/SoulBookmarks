@@ -172,6 +172,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--focus); out
 .menu-item:hover, .menu-item:focus-visible { background: var(--hover); }
 .menu-item:disabled { opacity: .4; }
 .menu-hint { margin-left: auto; font-size: 12px; color: var(--muted); }
+@media (hover: none), (pointer: coarse) { .menu-hint { display: none; } }
 .menu-sep { height: 1px; background: var(--line); margin: 6px 12px; }
 .dlg.cmenu .dlg-body { padding: 4px 12px 8px; }
 .dlg.cmenu.at { width: 260px; border-radius: 14px; }

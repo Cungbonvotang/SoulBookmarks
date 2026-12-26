@@ -14,7 +14,9 @@
 
   function mount(app, env) {
     const store = env.store;
-    const S = { data: null, tags: [], tab: null, current: null, matches: [], form: null, forceDup: false, dupBox: null };
+    const S = { data: null, tags: [], tab: null, current: null, matches: [], form: null, base: '', forceDup: false, dupBox: null };
+    // Có nội dung đã gõ mà chưa lưu.
+    const isDirty = () => !!S.form && S.form.el.isConnected && JSON.stringify(S.form.get()) !== S.base;
 
     function ribbon(saved) { return h('div', { class: 'ribbon' + (saved ? ' on' : ''), 'data-test': 'popup-ribbon', 'aria-hidden': 'true' }, ribbonSvg(saved, true)); }
 
@@ -51,6 +53,7 @@
         ? { title: S.current.title, url: S.current.url, folderId: S.current.folderId, tags: S.current.tags }
         : { title: S.tab.title || '', url: S.tab.url, folderId: lastFolder(), tags: [] };
       S.form = BookmarkForm({ prefix: 'popup', getData: () => S.data, getTags: () => S.tags, values, onChange: clearDup, onCreateFolder: createFolder });
+      S.base = JSON.stringify(S.form.get());
       S.form.fields.url.addEventListener('input', clearDup);
       S.dupBox = h('div', { class: 'dup', 'data-test': 'dup-warning', hidden: true });
       const saveBtn = h('button', { type: 'submit', class: 'btn primary', 'data-test': 'popup-save' }, saved ? 'Cập nhật' : 'Lưu dấu trang');
@@ -148,13 +151,14 @@
 
     store.onChange(async info => {
       if (!S.data || info.origin === ORIGIN || !S.tab) return;
+      if (isDirty()) return;                                          // đang gõ dở (kể cả khi đã ẩn bàn phím): không vẽ lại
       const active = activeIn(app);
       if (active && S.form && S.form.el.contains(active)) return;     // đang gõ: không vẽ lại
       await refresh(false);
     });
 
     const ready = refresh(true);
-    return { refresh, ready };
+    return { refresh, isDirty, ready };
   }
 
   root.SDTPopup = { mount };

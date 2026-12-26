@@ -172,6 +172,21 @@
   }
 
   /* ---------- hộp thoại ---------- */
+  // Các hộp đang mở, hộp trên cùng ở cuối (bản Soul dùng khi bấm Back và khi đóng trình quản lý).
+  const openStack = [];
+  function dismissTop() { const t = openStack[openStack.length - 1]; if (!t) return false; t.dismiss(); return true; }
+  function closeAll() { for (const t of openStack.slice().reverse()) t.finish(null); }
+  // Chạm nền tối: chỉ tính khi cả lúc đặt tay và lúc nhấc tay đều ở ngoài khung hộp (phần đệm của hộp không phải là nền).
+  function onBackdrop(dlg, fn) {
+    const out = e => { const r = dlg.getBoundingClientRect(); return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+    let down = false;
+    dlg.addEventListener('pointerdown', e => { down = out(e); });
+    dlg.addEventListener('click', e => { const d = down; down = false; if (d && out(e)) fn(); });
+  }
+  function confirmDiscard() {
+    return confirmDialog({ title: 'Bỏ nội dung đang gõ?', message: 'Phần vừa gõ chưa được lưu.', okText: 'Bỏ', cancelText: 'Gõ tiếp', danger: true, test: 'dlg-discard' });
+  }
+  // opts.isDirty?(): đang có nội dung chưa lưu → chạm nền / Back / Esc thì hỏi trước khi đóng.
   function openDialog(opts) {
     return new Promise(resolve => {
       const errorEl = h('p', { class: 'form-error', 'data-test': 'dlg-error', role: 'alert', hidden: true });
@@ -191,6 +206,8 @@
       function finish(v) {
         if (done) return;
         done = true;
+        const at = openStack.indexOf(entry);
+        if (at >= 0) openStack.splice(at, 1);
         try { dlg.close(); } catch (e) { /* đã đóng */ }
         // Thông báo đang hiện trong hộp này (có thể kèm Hoàn tác): chuyển ra ngoài thay vì mất theo hộp.
         const t = dlg.querySelector('#toast');
@@ -202,6 +219,18 @@
         if (opts.onClose) opts.onClose(v);
         resolve(v);
       }
+      let asking = false;
+      async function dismiss() {
+        if (asking || done) return;
+        if (opts.isDirty && opts.isDirty()) {
+          asking = true;
+          const drop = await confirmDiscard();
+          asking = false;
+          if (!drop) return;
+        }
+        finish(null);
+      }
+      const entry = { dismiss, finish };
       const api = { el: dlg, body, close: finish, error(msg) { errorEl.textContent = msg || ''; errorEl.hidden = !msg; } };
       async function run(value) {
         api.error('');
@@ -220,24 +249,26 @@
           onclick: () => (a.value === null ? finish(null) : run(a.value)),
         }, a.label));
       }
-      dlg.addEventListener('cancel', e => { e.preventDefault(); finish(null); });
-      dlg.addEventListener('click', e => { if (e.target === dlg) finish(null); });
+      dlg.addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
+      dlg.addEventListener('close', () => finish(null));      // trình duyệt tự đóng (không chặn được)
+      onBackdrop(dlg, dismiss);
       dlg.addEventListener('keydown', e => {
         if (e.key === 'Enter' && opts.enterValue !== undefined && e.target.tagName === 'INPUT' && !e.target.classList.contains('tag-entry')) { e.preventDefault(); run(opts.enterValue); }
       });
       hostEl().append(dlg);
       dlg.showModal();
+      openStack.push(entry);
+      const f = dlg.querySelector('[autofocus]') || (opts.noFocus ? null : dlg.querySelector('.dlg-body input:not([type=checkbox]):not([type=radio]), .dlg-body textarea'));
+      if (f && !coarse()) f.focus();
+      else if (!opts.position) { const last = actions.lastElementChild; if (last && !coarse()) last.focus(); }
+      if (opts.onOpen) opts.onOpen(api);
       if (opts.position) {
-        // Menu cạnh con trỏ (máy tính).
+        // Menu cạnh con trỏ (máy tính). Đo sau onOpen, khi menu đã có đủ mục.
         const r = dlg.getBoundingClientRect();
         const x = Math.min(opts.position.x, window.innerWidth - r.width - 8);
         const y = Math.min(opts.position.y, window.innerHeight - r.height - 8);
         dlg.style.cssText = 'margin:0;position:fixed;left:' + Math.max(8, x) + 'px;top:' + Math.max(8, y) + 'px;';
       }
-      const f = dlg.querySelector('[autofocus]') || (opts.noFocus ? null : dlg.querySelector('.dlg-body input:not([type=checkbox]):not([type=radio]), .dlg-body textarea'));
-      if (f && !coarse()) f.focus();
-      else if (!opts.position) { const last = actions.lastElementChild; if (last && !coarse()) last.focus(); }
-      if (opts.onOpen) opts.onOpen(api);
     });
   }
   function confirmDialog(o) {
@@ -432,5 +463,5 @@
     return favBase ? favBase + encodeURIComponent(pageUrl) : '';
   }
 
-  root.SDTUI = { config, activeIn, coarse, h, svg, icon, ribbonSvg, tagClass, TagInput, BookmarkForm, pickFolder, openDialog, confirmDialog, promptDialog, contextMenu, toast, copyText, faviconUrl };
+  root.SDTUI = { config, activeIn, coarse, h, svg, icon, ribbonSvg, tagClass, TagInput, BookmarkForm, pickFolder, openDialog, dismissTop, closeAll, onBackdrop, confirmDiscard, confirmDialog, promptDialog, contextMenu, toast, copyText, faviconUrl };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

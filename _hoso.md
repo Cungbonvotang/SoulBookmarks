@@ -1,5 +1,5 @@
 # Hồ sơ app: Sổ Dấu Trang
-Artifact: không · Kho mã: github.com/Cungbonvotang/SoulBookmarks (nhánh main; so-dau-trang.user.js và so-dau-trang-kho.user.js ở gốc kho; từ 3.0.0 bản Soul chỉ còn một script so-dau-trang.user.js = bộ nạp đông cứng, không có @updateURL; mã app ở so-dau-trang-app.js do bộ nạp tự tải) · ID tiện ích: fnaogpencohieonebopoaemepgjamdod · Phiên bản: 3.0.1 (bộ nạp Soul 3.0.0, đông cứng) · DATA_VERSION: 2 · Cập nhật: 2026-12-25
+Artifact: không · Kho mã: github.com/Cungbonvotang/SoulBookmarks (nhánh main; so-dau-trang.user.js và so-dau-trang-kho.user.js ở gốc kho; từ 3.0.0 bản Soul chỉ còn một script so-dau-trang.user.js = bộ nạp đông cứng, không có @updateURL; mã app ở so-dau-trang-app.js do bộ nạp tự tải) · ID tiện ích: fnaogpencohieonebopoaemepgjamdod · Phiên bản: 3.0.2 (bộ nạp vẫn 3.0.0) · DATA_VERSION: 2 · Cập nhật: 2026-12-25
 
 Dạng app: hai bản dùng chung logic và định dạng dữ liệu.
 - Bản tiện ích: tiện ích trình duyệt Manifest V3 cho Chrome/Edge/Cốc Cốc máy tính. Chrome Android không chạy được tiện ích.
@@ -195,6 +195,7 @@ Dữ liệu hai bản tách riêng; chuyển qua lại bằng xuất/nhập JSON
   - Chấp nhận: bấm một dấu trang → mở trong tab mới.
   - Biên: CN-10 trên điện thoại: ngoài "Xuất tệp JSON" có thêm "Chép dữ liệu" (chép JSON vào bộ nhớ tạm) và nhập bằng "Dán dữ liệu", phòng khi Soul không tải/chọn được tệp.
   - Biên: menu userscript của Soul có hai lệnh "Lưu / sửa trang này" và "Mở trình quản lý" (nếu Soul hiện menu này).
+  - (3.0.2) Nút Back đóng thứ trên cùng trước: hộp thoại → ngăn thư mục → trình quản lý. Đang gõ dở mà chạm nền hoặc bấm Back thì hỏi trước khi bỏ; nút X và Hủy đóng ngay. Trang kiểu cũ không khai báo viewport vẫn hiện giao diện điện thoại đúng cỡ.
 
 - CN-23 (2.7.0) Danh sách dễ đọc, dễ chạm hơn (trình quản lý, cả bản tiện ích và bản Soul). Không đổi dữ liệu.
   - Tên dài: tên dấu trang và tên thư mục trong danh sách hiện tối đa 2 dòng, quá thì "…".
@@ -475,7 +476,26 @@ Bản 3.0.1 — thêm 2026-12-25.
 - CT-192 (CN-10, bản Soul) Màn Sao lưu có nút "Xuất JSON cách khác"; bấm → tải tệp .json qua đường dẫn data:application/json;base64; nội dung đúng tệp xuất (đủ dấu trang, thư mục).
 - CT-160 (CN-11, 2.8.0) Để yên 2 giây → nút mờ (độ đục < 0,5); nhấn giữ → rõ (> 0,9); kéo sang trái quá giữa màn hình rồi thả → nút bám mép trái đúng cao độ mới, không mở bảng, còn rõ ngay sau khi thả rồi mờ lại; tải lại và trang khác → vẫn mép trái, cùng cao độ; chạm → mở bảng, nút rõ suốt lúc bảng mở, đóng bảng → mờ lại; kéo về phải → bám mép phải.
 - CT-C7 (bản Soul) Kho GM chứa dữ liệu hỏng → bảng và lớp phủ báo lỗi, không ghi đè kho.
+
+Bản 3.0.2 — thêm 2026-12-26. Cách chạy: python3 tests/fix302_test.py (bản Soul, 390×844, kho GM giả trong bộ nhớ); trượt trên 3.0.1 trước khi sửa, trừ CT-206 và vài lượt canh chức năng cũ.
+- CT-193 (CN-12) Back: đang mở ngăn thư mục → chỉ đóng ngăn; đang mở hộp → chỉ đóng hộp; Back liền ba lần → hộp, trình quản lý, rời trang; đóng bằng X không để lại bước Back thừa; không còn hộp sót trên trang web
+- CT-194 (CN-02, CN-11) Chạm khoảng trắng đáy bảng lưu / hộp Sửa → không đóng, chữ còn; chạm nền hoặc Back khi đang gõ dở → hỏi "Bỏ nội dung đang gõ?"; chưa gõ gì → đóng ngay
+- CT-195 (CN-22) Regex + Hoa thường đang bật, chạm đường dẫn ở kết quả → vào thư mục, hai lựa chọn còn nguyên và được nhớ
+- CT-196 (CN-10) Màn Sao lưu không tràn ngang ở 320, 360, 390px
+- CT-197 (CN-11, CN-12) Trang không khai báo viewport (980px): nút 44×58 thật, kéo được sang trái đúng cao độ; bảng lưu, trình quản lý, hộp Lọc kiểu điện thoại, vừa màn hình; mở lại đúng chỗ đã cuộn
+- CT-198 (CN-11) Trang xóa nút ruy băng → tự hiện lại, bấm được
+- CT-199 (CN-11) Tab khác vừa lưu, bảng đang gõ dở (bàn phím đã ẩn) → chữ còn
+- CT-200 (CN-12) Gõ "sach" vào ô tìm trên trang có phím tắt → đủ chữ, trang không nhận phím; đóng app → trang nhận phím bình thường
+- CT-201 (CN-24) "Kiểm tra bản mới" hai lần khi chưa tải lại trang → cả hai lần nhắc tải lại trang
+- CT-202 (giao diện) Vùng chạm đường dẫn và nhãn trong danh sách cao ≥ 34px
+- CT-203 (giao diện) Chữ gợi ý ô tìm không bị cắt ở 360, 390px
+- CT-204 (giao diện) Menu trên điện thoại không hiện phím tắt
+- CT-205 (tốc độ) ≥ 1.000 dòng đã nạp, CPU chậm 4×: Xem gọn < 350 ms, vẽ lại danh sách < 600 ms, không nhảy chỗ đang xem; mở lại trình quản lý chỉ vẽ danh sách một lần
+- CT-206 (CN-22) Cuộn sâu rồi chọn / bỏ chọn / xóa / hoàn tác → dòng đang xem đứng yên (±3px)
+- CT-207 (CN-11, CN-12) Nút không vào bản in; đổi cỡ màn hình không đọc kho lại, nút vừa kéo ở yên chỗ mới; tải lại trang khi đang mở trình quản lý → một lần Back là rời trang; đóng rồi mở lại liền tay → vẫn mở; dữ liệu lỗi → nhãn đọc không nói "chưa lưu"
+- CT-208 (bản máy tính) Menu của dòng sát đáy nằm trọn trong màn hình
 ## 5. Kết quả thử gần nhất ← kiem-thu-webapp
+2026-12-26, bản 3.0.2, giờ Asia/Ho_Chi_Minh. Tổng 406/406 qua (370 ca cũ + 36 lượt kiểm mới trong tests/fix302_test.py). CT-184 sửa theo RS-09: lần kiểm thứ hai khi chưa tải lại trang vẫn nhắc tải lại, không báo "mới nhất".
 2026-12-25, bản 3.0.1, giờ Asia/Ho_Chi_Minh. Tổng 370/370 qua (thêm CT-190 bản tiện ích 13/13; CT-191, CT-192 bản Soul 29/29).
 - Hàm thuần: core 52/52, HTML 32/32, cách so chữ 17/17, đổi chữ hàng loạt 17/17, dấu trang trùng 10/10, sửa lỗi 2.6.0 12/12, sửa lỗi 2.6.1 8/8, bản 2.7.0 17/17 (CT-151, CT-152).
 - Bản tiện ích: ui_test 66/66, HTML 21/21, cách so chữ 8/8, đổi chữ hàng loạt 9/9, dấu trang trùng 10/10, bản 2.6.0 12/12, bản 2.6.1 14/14, bản 2.7.0 9/9 (CT-153…CT-158, CT-C8).
@@ -500,6 +520,7 @@ Bản 3.0.1 — thêm 2026-12-25.
 - 2.8.1 (2026-11-13): sửa lỗi người dùng báo "thỉnh thoảng ruy băng không đỏ dù trang đã lưu, trình quản lý không có dấu trang nào": script chính chỉ tìm script Kho một lần lúc khởi động, Kho chạy trễ là app dùng kho riêng (trống sau mỗi lần cập nhật). Nay chờ Kho tối đa 3 giây, dò tiếp về sau và tự chuyển sang Kho khi thấy (CN-19). Script Kho không đổi (1.0.0). DATA_VERSION giữ 2.
 - 3.0.0 (2026-11-22): bản Soul còn một script (CN-24). so-dau-trang.user.js là bộ nạp đông cứng (soul/loader.js; @version 3.0.0 mãi, không @updateURL): tự tải mã app so-dau-trang-app.js 6 giờ một lần, chạy bản có sẵn khi trang chặn chạy mã hoặc mã mới lỗi; menu "Kiểm tra bản mới". Dấu trang cất ngay trong script; chép một lần từ script Kho cũ (chờ / dò Kho chạy trễ, gộp phần lưu lúc chờ, không lẫn bản cũ 2.x), báo gỡ Kho. Bỏ dòng nhắc cài Kho. build.py dựng so-dau-trang-app.js, soul/dist/so-dau-trang.dev.user.js (bản thử) và chỉ ghi bộ nạp khi chưa có. Bản tiện ích không đổi chức năng. DATA_VERSION giữ 2.
 - 3.0.1 (2026-12-25): nhớ cách so chữ khi tìm (hoa thường / đúng cụm / regex) cùng trạng thái trình quản lý; "Xóa bộ lọc" vẫn tắt hết và nhớ là tắt (CN-22); bản Soul thêm "Xuất JSON cách khác" bằng đường dẫn data: cho trình tải ngoài như 1DM+ (CN-10). Chỉ đổi so-dau-trang-app.js; bộ nạp giữ nguyên 3.0.0. DATA_VERSION giữ 2; trạng thái nhớ thêm trường match.
+- 3.0.2 (2026-12-26): sửa kết quả rà soát RS-01…RS-10: Back đóng từng lớp (hộp → ngăn → trình quản lý); chạm khoảng trắng đáy không đóng, đang gõ dở thì hỏi trước khi bỏ; chạm đường dẫn ở kết quả giữ cách so chữ; màn Sao lưu vừa máy nhỏ; trang kiểu cũ hiện đúng cỡ; nút tự gắn lại khi trang dọn mất; tab khác lưu không làm mất chữ đang gõ; phím gõ không lọt ra trang; "Kiểm tra bản mới" báo đúng; không vào bản in. Danh sách dài: Xem gọn và vẽ lại nhanh hơn 5–7 lần. Giao diện: vùng chạm đường dẫn/nhãn lớn hơn, bỏ gợi ý phím tắt trên điện thoại, chữ ô tìm không bị cắt. Thêm: menu chuột phải/⋮ trên máy tính ở dòng sát đáy không còn tràn khỏi màn hình (lỗi có từ trước, thấy khi thử). Không đổi dữ liệu, không đổi bộ nạp.
 ## 7. Vấn đề đã biết ← mọi skill (chỉ thêm, ghi nguồn)
 - [thiet-ke-webapp] Hiểu "Chrome và Soul trên điện thoại" là Chrome trên máy tính + Soul Browser trên Android, vì Chrome Android không cài được tiện ích.
 - [thiet-ke-webapp] Chưa xác minh Soul Browser cài được tiện ích từ tệp (không qua Chrome Web Store); kiểm khi tạo app. Nếu không được, cần phương án khác cho điện thoại.
@@ -533,7 +554,7 @@ Bản 3.0.1 — thêm 2026-12-25.
 - [sua-webapp 3.0.0] Trên trang chặn chạy mã tải về (YouTube…), app chạy bản có sẵn lúc cài (3.0.0) — tính năng mới hơn không có ở các trang đó; bảng lỗi của trang có một dòng "blocked/Refused to evaluate" do bộ nạp thử chạy mã. Chưa kiểm được trên Soul thật: Soul có cho new Function trong userscript không, fetch tới raw.githubusercontent.com có qua không (có GM_xmlhttpRequest dự phòng).
 - [sua-webapp 3.0.0] Gỡ script "Sổ Dấu Trang" trong Soul (hoặc bấm Cập nhật nếu Soul vẫn hiện nút) là mất dấu trang: nên sao lưu định kỳ.
 - [sua-webapp 3.0.1, 2026-12-25] Chưa thử được "Xuất JSON cách khác" với 1DM+ thật: tùy 1DM+ có nhận đường dẫn data: không. Tệp sao lưu rất lớn (vài chục MB) có thể vượt giới hạn đường dẫn data: của trình duyệt → dùng trình tải của Soul hoặc "Chép dữ liệu".
-- [kiem-thu-webapp] Rà soát 2026-12-26 (bản 3.0.1, bản Soul, máy giả lập 360–390px, CPU làm chậm 4–6 lần; chưa thử trên Soul thật). Chưa sửa mã. Đã tái hiện:
+- [kiem-thu-webapp] Rà soát 2026-12-26 (bản 3.0.1, bản Soul, máy giả lập 360–390px, CPU làm chậm 4–6 lần; chưa thử trên Soul thật). RS-01…RS-10 đã sửa ở 3.0.2 (CT-193…CT-207). Đã tái hiện:
   - RS-01 Back khi đang mở hộp thoại trong trình quản lý → trình quản lý đóng, hộp (ví dụ Lọc) còn nằm trên trang web (soul-main.js closeManager không đóng dialog). Trên máy thật có thể trình duyệt đóng hộp trước, chưa kiểm được. Back khi đang mở ngăn thư mục → đóng cả trình quản lý thay vì chỉ ngăn.
   - RS-02 Chạm khoảng trắng 64–88px ở đáy bảng lưu nhanh / hộp Sửa, ngay dưới nút Lưu → đóng và mất chữ đang gõ (vùng đệm --soul-gap là padding của dialog nên e.target === dialog, bị coi là chạm nền). Chạm nền tối cũng đóng không hỏi khi đang gõ dở.
   - RS-03 Chạm đường dẫn thư mục ở một kết quả tìm → mất Regex / Đúng cụm / Hoa thường đã nhớ (rpath gọi clearAllFilters), trái CN-22.
@@ -545,4 +566,6 @@ Bản 3.0.1 — thêm 2026-12-25.
   - RS-09 "Kiểm tra bản mới" lần hai khi chưa tải lại trang → báo "Đang dùng bản mới nhất (3.0.1)" dù bản mới đã tải về.
   - RS-10 Nhỏ: tải lại trang khi đang mở trình quản lý → phải bấm Back thừa một lần; mở–đóng–mở liền tay → tự đóng; ruy băng hiện khi in; dữ liệu lỗi mà nhãn đọc của nút vẫn là "chưa lưu"; menu hiện Ctrl+X / Delete trên điện thoại.
   - Độ mượt: khởi động ~13 ms, mở bảng ~55 ms, mở trình quản lý 130–190 ms, gõ tìm 100–210 ms, ngăn kéo 60 khung/giây. Giật: mỗi lần nạp thêm 60 dòng khi cuộn đứng 75–140 ms; sau khi cuộn sâu (1.020 dòng) bấm Xem gọn đứng 930 ms vì renderList dựng lại mọi dòng đã nạp (thử content-visibility: còn 365 ms). reopen() vẽ danh sách hai lần. Người chưa từng có Kho: mỗi trang dò Kho 2 lần/giây trong 33 giây. Mỗi lần thanh địa chỉ ẩn/hiện (resize) đọc lại kho GM.
-  - Cấu trúc: manager.js gần như là một hàm mount ~1.400 dòng (nên tách Sao lưu, Trùng, Lọc, Nhãn khi có dịp); chú thích trong soul-main.js còn ghi "cất trong Kho"; trang thử tests/site/trang-thu.html không có viewport.
+  - Cấu trúc: manager.js gần như là một hàm mount ~1.400 dòng (nên tách Sao lưu, Trùng, Lọc, Nhãn khi có dịp); trang thử tests/site/trang-thu.html không có viewport.
+- [sua-webapp 3.0.2, 2026-12-26] Chưa thử trên Soul thật: nút Back (trình duyệt có thể tự đóng hộp trước), trang kiểu cũ 980px, trang tự dọn phần tử. Bỏ ngỏ: ở kiểu máy tính, nút X và Hủy vẫn đóng ngay không hỏi (cố ý). Đường cuộn đều của danh sách không nhanh hơn 3.0.1 (đo lặp, CPU chậm 4×: p95 19 → 22 ms); cái nhanh lên là Xem gọn và vẽ lại danh sách dài.
+- [sua-webapp 3.0.2] CT-35 (tests/ui_test.py) thỉnh thoảng hết giờ khi máy thử bận: tab mới tới tin.vn không có mạng nên sự kiện báo tab tới trễ; 3.0.1 cũng vậy (7/7 lần khi chạy tải nặng). Các bộ ui, html_ui, search_ui, replace_ui, dups_ui, state_ui, fix261_ui, ui27_ui dùng chung cổng 8765: chạy lần lượt.

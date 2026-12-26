@@ -54,3 +54,5 @@
   :host .toast { bottom: calc(92px + var(--soul-gap)); }
   :host dialog .toast { bottom: calc(16px + var(--soul-gap)); }
 }
+/* không lẫn vào bản in của trang */
+@media print { .sdt.soul { display: none !important; } }

@@ -166,7 +166,15 @@
     if (done) onImported();
     return done;
   }
-  const lateTimer = setInterval(() => { if (Date.now() > lateUntil || imported()) clearInterval(lateTimer); else lateKho(); }, 500);
+  let lateWait = 500;                          // dò thưa dần để không tốn máy trên trang của người không còn dùng Kho
+  (function lateTick() {
+    setTimeout(() => {
+      if (Date.now() > lateUntil || imported()) return;
+      lateKho();
+      lateWait = Math.min(2500, lateWait * 1.25);
+      lateTick();
+    }, lateWait);
+  })();
   const backend = {
     async get(keys) { await gate; return active.get(keys); },
     async set(obj) { await gate; return active.set(obj); },
@@ -215,17 +223,38 @@
   for (const [k, v] of [['all', 'initial'], ['position', 'fixed'], ['top', '0'], ['left', '0'], ['width', '0'], ['height', '0'],
     ['z-index', '2147483647'], ['display', 'block']]) hostEl.style.setProperty(k, v, 'important');
   const shadow = hostEl.attachShadow({ mode: window.__SDT_TEST__ ? 'open' : 'closed' });
+  let setCss;
   try {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(SDT_CSS);
-    shadow.adoptedStyleSheets = [sheet];
+    const css = new CSSStyleSheet();
+    setCss = t => css.replaceSync(t);
+    setCss(SDT_CSS);
+    shadow.adoptedStyleSheets = [css];
   } catch (e) {
     const st = document.createElement('style');
-    st.textContent = SDT_CSS;
+    setCss = t => { st.textContent = t; };
+    setCss(SDT_CSS);
     shadow.append(st);
   }
   const wrap = h('div', { class: 'sdt soul' });
   shadow.append(wrap);
+  // Trang kiểu cũ (không khai báo viewport): trình duyệt dựng trang rộng ~980px rồi thu nhỏ cho vừa màn hình, nên 44px chỉ còn ~17px.
+  // Phóng giao diện của app đúng bằng tỉ lệ đó. vw/vh và ngưỡng @media tính theo trang rộng nên phải quy đổi theo.
+  let scale = 1;
+  function fitScale() {
+    const r = window.innerWidth / (screen.width || window.innerWidth);
+    const vv = window.visualViewport;
+    let k = scale;                                     // đang phóng to bằng tay: giữ nguyên
+    if (!(r >= 1.15) || !('currentCSSZoom' in Element.prototype)) k = 1;
+    else if (vv && vv.scale < 0.9) k = r;
+    if (Math.abs(k - scale) < 0.02) return;
+    scale = k;
+    wrap.style.zoom = k === 1 ? '' : String(k);
+    setCss(k === 1 ? SDT_CSS : SDT_CSS
+      .replace(/\((max|min)-width:\s*([\d.]+)px\)/g, (m, a, n) => '(' + a + '-width: ' + n * k + 'px)')
+      .replace(/(\d+(?:\.\d+)?)(vw|vh)\b/g, (m, n, u) => (n / k).toFixed(4) + u));
+  }
+  // Phím gõ trong app không lọt ra trang (trang có phím tắt sẽ nuốt chữ).
+  for (const t of ['keydown', 'keypress', 'keyup']) wrap.addEventListener(t, e => e.stopPropagation());
   SDTUI.config({
     host: wrap,
     favicon: false,
@@ -241,18 +270,23 @@
   rib.setAttribute('data-state', 'off');
   wrap.append(rib);
 
-  // Vị trí: bám mép trái hoặc phải (side), cao độ theo tỉ lệ màn hình (y). Cất trong Kho nên nhớ cho mọi trang.
-  function clampTop(px) { return Math.max(8, Math.min(window.innerHeight - 64, px)); }
-  function placeRibbon() {
-    const p = uiPrefs();
+  // Vị trí: bám mép trái hoặc phải (side), cao độ theo tỉ lệ màn hình (y). Nhớ cho mọi trang.
+  function clampTop(px) { return Math.max(8 * scale, Math.min(window.innerHeight - 64 * scale, px)); }
+  function setTop(px) { rib.style.top = clampTop(px) / scale + 'px'; }
+  let ribPrefs = {};
+  function placeRibbon(cached) {              // cached: dùng vị trí đã đọc (đổi cỡ màn hình, bàn phím hiện/ẩn)
+    fitScale();
+    if (cached !== true) ribPrefs = uiPrefs();
+    const p = ribPrefs;
     const y = Number(p.y);
     const frac = Number.isFinite(y) && y >= 0 && y <= 1 ? y : 0.62;
-    rib.style.top = clampTop(Math.round(frac * window.innerHeight)) + 'px';
+    setTop(Math.round(frac * window.innerHeight));
     rib.dataset.side = p.side === 'left' ? 'left' : 'right';
   }
   placeRibbon();
-  ready.then(() => placeRibbon());          // vị trí cất trong Kho: đọc lại khi đã nối được Kho
-  window.addEventListener('resize', placeRibbon);
+  ready.then(() => placeRibbon());          // vừa chép từ Kho cũ: đọc lại vị trí
+  window.addEventListener('resize', () => placeRibbon(true));
+  window.addEventListener('load', () => placeRibbon(true));
 
   // Mờ khi không chạm: rõ lên khi chạm / kéo / rê chuột / bảng đang mở, mờ lại sau ~1,8 giây.
   let fadeTimer = 0;
@@ -281,9 +315,9 @@
     if (!drag.moved && Math.hypot(dx, dy) < 8) return;
     drag.moved = true;
     rib.classList.add('dragging');
-    rib.style.top = clampTop(drag.top0 + dy) + 'px';
+    setTop(drag.top0 + dy);
     const left = Math.max(0, Math.min(window.innerWidth - drag.w, drag.left0 + dx));
-    rib.style.transform = 'translateX(' + Math.round(left - drag.left0) + 'px)';
+    rib.style.transform = 'translateX(' + Math.round((left - drag.left0) / scale) + 'px)';
     e.preventDefault();
   });
   function endDrag() {
@@ -297,6 +331,7 @@
       rib.dataset.side = side;
       setUiPref('y', Math.round(r.top / window.innerHeight * 1000) / 1000);
       setUiPref('side', side);
+      ribPrefs = uiPrefs();
     }
     rib.classList.remove('dragging');
     drag = null;
@@ -325,7 +360,7 @@
     } catch (e) { state = 'err'; }
     timing.checks.push(performance.now() - t0);
     rib.dataset.state = state;
-    rib.setAttribute('aria-label', state === 'on' ? 'Sổ Dấu Trang: trang này đã lưu' : 'Sổ Dấu Trang: trang này chưa lưu');
+    rib.setAttribute('aria-label', 'Sổ Dấu Trang: ' + (state === 'on' ? 'trang này đã lưu' : state === 'err' ? 'chưa đọc được dấu trang' : 'trang này chưa lưu'));
   }
 
   /* ---------- bảng lưu nhanh ---------- */
@@ -335,8 +370,19 @@
       h('span', { class: 'psheet-grip', 'aria-hidden': 'true' }),
       h('button', { type: 'button', class: 'icon-btn', 'data-test': 'soul-sheet-close', 'aria-label': 'Đóng', onclick: closeSheet }, SDTUI.icon('close'))),
     popApp);
-  sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
-  sheet.addEventListener('cancel', e => { e.preventDefault(); closeSheet(); });
+  let asking = false;
+  async function dismissSheet() {              // chạm nền / Esc: đang gõ dở thì hỏi
+    if (asking) return;
+    if (popup && popup.isDirty()) {
+      asking = true;
+      const drop = await SDTUI.confirmDiscard();
+      asking = false;
+      if (!drop) return;
+    }
+    closeSheet();
+  }
+  SDTUI.onBackdrop(sheet, dismissSheet);
+  sheet.addEventListener('cancel', e => { e.preventDefault(); dismissSheet(); });
   wrap.append(sheet);
   let popup = null;
   const popEnv = {
@@ -347,7 +393,9 @@
     prefs: { get: k => uiPrefs()[k] || null, set: (k, v) => setUiPref(k, v) },
   };
   function openSheet() {
+    if (sheet.open) return;
     if (!overlay.hidden) closeManager();
+    placeRibbon();
     if (!popup) popup = SDTNS.SDTPopup.mount(popApp, popEnv);
     else popup.refresh(false);
     if (!sheet.open) sheet.showModal();
@@ -356,12 +404,30 @@
   sheet.addEventListener('close', () => wake());
 
   /* ---------- trình quản lý lớp phủ ---------- */
-  // Nhớ cách sắp xếp, chỗ đang xem, vị trí cuộn: cất trong Kho (chung mọi trang, còn sau khi cập nhật script).
+  // Nhớ cách sắp xếp, chỗ đang xem, vị trí cuộn (chung mọi trang).
   const mgrState = { load: () => uiPrefs().mgr || null, save: o => setUiPref('mgr', o) };
   const overlay = h('div', { class: 'ovl', 'data-test': 'soul-overlay', hidden: true });
   wrap.append(overlay);
   let manager = null;
-  let pushed = false;
+  // Nút Back: khi mở trình quản lý, thêm 2 bước lịch sử (cùng địa chỉ). Mỗi lần Back lùi một bước → đóng thứ trên cùng
+  // (hộp thoại, rồi ngăn thư mục, rồi trình quản lý). Bước đã dùng được bù lại ở lần chạm kế tiếp: trình duyệt bỏ qua các bước
+  // do trang tự thêm khi người dùng không chạm, nên phải có sẵn bước dự phòng cho hai lần Back liền nhau.
+  const GUARDS = 2;
+  let guards = 0;                               // số bước đang thêm
+  let leaving = false, leaveTimer = 0;          // đang lùi về bước của trang, chờ popstate
+  function guardOf(st) { return Math.max(0, Math.min(GUARDS, Number(st && st.sdtOverlay) || 0)); }
+  function pushGuards(n) {
+    try { while (guards < n) { history.pushState(Object.assign({}, history.state, { sdtOverlay: guards + 1 }), ''); guards++; } } catch (e) { /* trang không cho đổi lịch sử */ }
+  }
+  function leaveGuards(n) {
+    guards = 0;
+    if (!n) return;
+    leaving = true;
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(left, 1000);
+    try { history.go(-n); } catch (e) { left(); }
+  }
+  function left() { clearTimeout(leaveTimer); leaving = false; if (!overlay.hidden) pushGuards(GUARDS); }
   let savedOverflow = null;
   function lockScroll() {
     const de = document.documentElement;
@@ -387,30 +453,43 @@
   function openManager() {
     if (sheet.open) sheet.close();
     if (!overlay.hidden) return;
+    placeRibbon();
     overlay.hidden = false;
-    if (!manager) manager = SDTNS.SDTManager.mount(overlay, { store, openUrl, notice, storageInfo, state: mgrState, onClose: () => closeManager(), pasteBackup: true, altDownload: true, scroller: () => overlay, keyTarget: overlay });
+    if (!manager) manager = SDTNS.SDTManager.mount(overlay, { store, openUrl, notice, storageInfo, state: mgrState, onClose: () => closeManager(), pasteBackup: true, altDownload: true, scroller: () => overlay, keyTarget: overlay, zoom: () => scale });
     else manager.reopen();
     lockScroll();
-    try { history.pushState(Object.assign({}, history.state, { sdtOverlay: true }), ''); pushed = true; } catch (e) { pushed = false; }
+    if (!leaving) pushGuards(GUARDS);
   }
-  function closeManager(fromPop) {
+  function closeManager() {
     if (overlay.hidden) return;
+    SDTUI.closeAll();
     if (manager) manager.saveState();
     overlay.hidden = true;
     if (manager) manager.setDrawer(false);
     unlockScroll();
-    if (pushed && !fromPop) { pushed = false; try { history.back(); } catch (e) { /* bỏ qua */ } }
-    pushed = false;
+    leaveGuards(guards);
     refreshRibbon();
   }
-  window.addEventListener('popstate', () => { if (!overlay.hidden) closeManager(true); });
+  window.addEventListener('popstate', () => {
+    if (leaving) { left(); return; }
+    if (overlay.hidden) return;
+    guards = guardOf(history.state);
+    if (!SDTUI.dismissTop()) {
+      if (!overlay.classList.contains('drawer-open')) { closeManager(); return; }
+      manager.setDrawer(false);
+    }
+    if (!guards) pushGuards(1);
+  });
+  wrap.addEventListener('click', () => { if (!overlay.hidden && !leaving) pushGuards(GUARDS); }, true);
+  // Trang được tải lại trong lúc trình quản lý mở: bỏ các bước đã thêm, không để thừa lần Back.
+  if (guardOf(history.state)) leaveGuards(guardOf(history.state));
 
   /* ---------- theo dõi thay đổi ---------- */
   onImported = () => {
     placeRibbon();
     checkExternal();                         // rev khác → bảng / trình quản lý đọc lại
     refreshRibbon();
-    if (popup && sheet.open) popup.refresh(false);
+    if (popup && sheet.open && !popup.isDirty()) popup.refresh(false);
     if (manager && !overlay.hidden) manager.reopen();
   };
   store.onChange(() => refreshRibbon());
@@ -418,7 +497,18 @@
   window.addEventListener('focus', () => { lateKho(true); checkExternal(); });
   window.addEventListener('pageshow', () => { lateKho(true); checkExternal(); refreshRibbon(); });
   let lastHref = location.href;
-  setInterval(() => { if (location.href !== lastHref) { lastHref = location.href; refreshRibbon(); } }, 700);
+  // Có trang tự dọn phần tử lạ dưới <html> (hoặc thay cả trang): gắn lại nút, tối đa 20 lần để không giằng co với trang.
+  let reattach = 20;
+  setInterval(() => {
+    if (location.href !== lastHref) { lastHref = location.href; refreshRibbon(); }
+    if (!hostEl.isConnected && reattach > 0 && document.documentElement) {
+      reattach--;
+      SDTUI.closeAll();
+      if (sheet.open) sheet.close();
+      document.documentElement.append(hostEl);
+      placeRibbon();
+    }
+  }, 700);
 
   try {
     if (typeof GM_registerMenuCommand === 'function') {
@@ -427,6 +517,9 @@
       if (LOADER && LOADER.check) GM_registerMenuCommand('Kiểm tra bản mới', async () => {
         const r = await LOADER.check(true);
         const t = r.status === 'new' ? 'Đã tải bản ' + r.version + ': tải lại trang để dùng.'
+          : r.status === 'latest' && LOADER.running && r.version !== LOADER.running
+            ? (LOADER.evalBlocked ? 'Đã có bản ' + r.version + ', nhưng trang này chặn mã tải về nên vẫn dùng bản ' + LOADER.running + '. Trang khác dùng bản mới.'
+              : 'Đã tải bản ' + r.version + ': tải lại trang để dùng.')
           : r.status === 'latest' ? 'Đang dùng bản mới nhất (' + (LOADER.running || r.version) + ').'
           : 'Chưa kiểm tra được bản mới' + (r.error ? ' (' + r.error + ')' : '') + '.';
         SDTUI.toast(t, { error: r.status === 'error' });
