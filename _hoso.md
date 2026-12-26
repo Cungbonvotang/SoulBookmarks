@@ -533,3 +533,16 @@ Bản 3.0.1 — thêm 2026-12-25.
 - [sua-webapp 3.0.0] Trên trang chặn chạy mã tải về (YouTube…), app chạy bản có sẵn lúc cài (3.0.0) — tính năng mới hơn không có ở các trang đó; bảng lỗi của trang có một dòng "blocked/Refused to evaluate" do bộ nạp thử chạy mã. Chưa kiểm được trên Soul thật: Soul có cho new Function trong userscript không, fetch tới raw.githubusercontent.com có qua không (có GM_xmlhttpRequest dự phòng).
 - [sua-webapp 3.0.0] Gỡ script "Sổ Dấu Trang" trong Soul (hoặc bấm Cập nhật nếu Soul vẫn hiện nút) là mất dấu trang: nên sao lưu định kỳ.
 - [sua-webapp 3.0.1, 2026-12-25] Chưa thử được "Xuất JSON cách khác" với 1DM+ thật: tùy 1DM+ có nhận đường dẫn data: không. Tệp sao lưu rất lớn (vài chục MB) có thể vượt giới hạn đường dẫn data: của trình duyệt → dùng trình tải của Soul hoặc "Chép dữ liệu".
+- [kiem-thu-webapp] Rà soát 2026-12-26 (bản 3.0.1, bản Soul, máy giả lập 360–390px, CPU làm chậm 4–6 lần; chưa thử trên Soul thật). Chưa sửa mã. Đã tái hiện:
+  - RS-01 Back khi đang mở hộp thoại trong trình quản lý → trình quản lý đóng, hộp (ví dụ Lọc) còn nằm trên trang web (soul-main.js closeManager không đóng dialog). Trên máy thật có thể trình duyệt đóng hộp trước, chưa kiểm được. Back khi đang mở ngăn thư mục → đóng cả trình quản lý thay vì chỉ ngăn.
+  - RS-02 Chạm khoảng trắng 64–88px ở đáy bảng lưu nhanh / hộp Sửa, ngay dưới nút Lưu → đóng và mất chữ đang gõ (vùng đệm --soul-gap là padding của dialog nên e.target === dialog, bị coi là chạm nền). Chạm nền tối cũng đóng không hỏi khi đang gõ dở.
+  - RS-03 Chạm đường dẫn thư mục ở một kết quả tìm → mất Regex / Đúng cụm / Hoa thường đã nhớ (rpath gọi clearAllFilters), trái CN-22.
+  - RS-04 Màn Sao lưu tràn ngang ở máy rộng dưới 382px (360: nội dung 382px), chữ và nút bị cắt; do nút "Xuất JSON cách khác" (3.0.1) không xuống dòng.
+  - RS-05 Trang không khai báo viewport (dựng 980px): nút ruy băng chỉ còn ~17px thật, trình quản lý hiện kiểu máy tính, chữ rất nhỏ.
+  - RS-06 Trang tự dọn phần tử lạ dưới <html> → mất nút ruy băng tới khi tải lại.
+  - RS-07 Tab khác vừa lưu, quay lại bảng lưu nhanh đang gõ dở mà bàn phím đã ẩn → bảng vẽ lại, mất chữ đang gõ.
+  - RS-08 Phím gõ trong ô tìm lọt ra trang (bàn phím rời): trang có phím tắt nuốt chữ, gõ "sach" còn "ach".
+  - RS-09 "Kiểm tra bản mới" lần hai khi chưa tải lại trang → báo "Đang dùng bản mới nhất (3.0.1)" dù bản mới đã tải về.
+  - RS-10 Nhỏ: tải lại trang khi đang mở trình quản lý → phải bấm Back thừa một lần; mở–đóng–mở liền tay → tự đóng; ruy băng hiện khi in; dữ liệu lỗi mà nhãn đọc của nút vẫn là "chưa lưu"; menu hiện Ctrl+X / Delete trên điện thoại.
+  - Độ mượt: khởi động ~13 ms, mở bảng ~55 ms, mở trình quản lý 130–190 ms, gõ tìm 100–210 ms, ngăn kéo 60 khung/giây. Giật: mỗi lần nạp thêm 60 dòng khi cuộn đứng 75–140 ms; sau khi cuộn sâu (1.020 dòng) bấm Xem gọn đứng 930 ms vì renderList dựng lại mọi dòng đã nạp (thử content-visibility: còn 365 ms). reopen() vẽ danh sách hai lần. Người chưa từng có Kho: mỗi trang dò Kho 2 lần/giây trong 33 giây. Mỗi lần thanh địa chỉ ẩn/hiện (resize) đọc lại kho GM.
+  - Cấu trúc: manager.js gần như là một hàm mount ~1.400 dòng (nên tách Sao lưu, Trùng, Lọc, Nhãn khi có dịp); chú thích trong soul-main.js còn ghi "cất trong Kho"; trang thử tests/site/trang-thu.html không có viewport.
