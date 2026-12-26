@@ -263,7 +263,7 @@ with sync_playwright() as p:
     P.evaluate("window.__menu['Kiểm tra bản mới']()"); W(P, 800)
     t184b = T(P, 'toast-msg').last.inner_text() if T(P, 'toast-msg').count() else ''
     P.close()
-    ok('CT-184 "Kiểm tra bản mới": tải ngay và báo; lần hai báo đang mới nhất', 'Đã tải bản 9.9.1' in t184 and 'mới nhất' in t184b and GMS['main']['sdtl_code'].startswith('// SDT_APP 9.9.1'), [t184, t184b])
+    ok('CT-184 "Kiểm tra bản mới": tải ngay và báo; lần hai khi chưa tải lại vẫn nhắc tải lại (3.0.2)', 'Đã tải bản 9.9.1' in t184 and t184b == t184 and GMS['main']['sdtl_code'].startswith('// SDT_APP 9.9.1'), [t184, t184b])
     # CT-181 bản mới lỗi cú pháp → không cất, vẫn chạy bản đang có
     SERVE['code'] = '// SDT_APP 9.9.2\nfunction (( {'
     P = page(U); P.evaluate("window.__menu['Kiểm tra bản mới']()"); W(P, 800); P.close()
